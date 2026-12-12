@@ -21,7 +21,8 @@ ARCYDE0078/vfx_plus
 ## Что умеет
 
 - **Картинка:** свечение, цветокоррекция, виньетка, лучи-звёзды на ярких точках (по умолчанию выключены).
-- **Тени** от построек и рельефа; в кампании они меняются по времени суток.
+- **Тени** от построек и рельефа и свои тени юнитов (по форме юнита, с мягким краем); в кампании они меняются по времени суток.
+- **Свет:** вспышки и взрывы освещают всё вокруг, а стены отбрасывают от них тени; в темноте — мягкие тени от света освещателей и ядер; подсвеченные грани блоков.
 - **Разрушение:** юниты и постройки разлетаются на куски своего спрайта, смерть зависит от добившего снаряда, из построек высыпаются ресурсы.
 - **Жидкости:** отражения юнитов, пуль и света; волны от кораблей, шагов и снарядов; с облитых юнитов капает.
 - **Бой и стройка:** следы двигателей, гильзы у всех турелей на патронах, частицы по типу пола, дым повреждённых юнитов.
@@ -69,7 +70,8 @@ The jar includes `classes.dex` for Android, but it has not been tested on a phon
 **Features**
 
 - Bloom, color grading, vignette, optional star streaks.
-- Building and terrain shadows; in the campaign they follow the time of day.
+- Building, terrain and unit shadows (shaped like the unit, soft-edged); in the campaign they follow the time of day.
+- Flashes and explosions light their surroundings and walls cast shadows from them; soft illuminator and core shadows in the dark; highlighted block faces.
 - Units and buildings shatter into pieces of their own sprites; deaths depend on the killing shot; buildings spill their items.
 - Reflections in liquids; waves from ships, steps and shells; liquids drip off units.
 - Engine trails, turret casings, floor-dependent build particles, smoke from damaged units.

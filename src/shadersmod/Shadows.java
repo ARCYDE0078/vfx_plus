@@ -61,7 +61,7 @@ import mindustry.world.draw.DrawTurret;
  * считается по тем же точкам мира, поэтому края теней не дрожат.
  *
  * Высоты условные, в мировых единицах (тайл = 8): стены рельефа выше защитных, деревья выше всех, конвейеры, трубы,
- * мосты и прочее «под пулями» — плоские. Летящее (юниты, пули, капсулы) тени здесь не отбрасывает — у них свои.
+ * мосты и прочее «под пулями» — плоские. Летящее (пули, капсулы) тени здесь не отбрасывает; юниты — отдельно, в {@link UnitShadows}.
  */
 final class Shadows{
     /** Над постройками, турелями и наземными юнитами, но под энергосетью, кронами и всем летающим. */
@@ -108,6 +108,10 @@ final class Shadows{
     static int div;
     /** Для стенда: силуэтов (квадов) в карте высот за последний кадр. */
     static int casters;
+    /** Последняя развёртка и её место в мире: тени юнитов не складываются с тенями построек. */
+    static FrameBuffer result;
+    static float resultX, resultY, resultW, resultH, resultAlpha, resultSoft;
+    static long resultFrame = -10;
     /** Начало и высота копящейся полосы квадратов в строке; ключ 0 — полосы нет, {@link #space} — космос. */
     static int runStart;
     static float runKey;
@@ -226,7 +230,14 @@ final class Shadows{
         }
         if(casters == 0) return;
 
-        FrameBuffer result = sweep(bw, bh, maxLen * tpu, 1f / tpu / length / maxHeight);
+        result = sweep(bw, bh, maxLen * tpu, 1f / tpu / length / maxHeight);
+        resultX = x0;
+        resultY = y0;
+        resultW = rw;
+        resultH = rh;
+        resultAlpha = Math.min(baseAlpha * strength, 0.85f);
+        resultSoft = Math.min(softness, softness * lengthPerHeight / length) / maxHeight;
+        resultFrame = Core.graphics.getFrameId();
 
         //сложение поверх того, что уже нарисовано (сцена PostFx или экран)
         Gl.enable(Gl.blend);
@@ -240,8 +251,8 @@ final class Shadows{
         //поперёк луча — там, где у края тени «пила»
         mixShader.setUniformf("u_tap", -sunY * 0.35f / bw, sunX * 0.35f / bh);
         //край размыт на одну и ту же ширину в мире: у длинных теней он не расплывается в полосу
-        mixShader.setUniformf("u_soft", Math.min(softness, softness * lengthPerHeight / length) / maxHeight);
-        mixShader.setUniformf("u_alpha", Math.min(baseAlpha * strength, 0.85f));
+        mixShader.setUniformf("u_soft", resultSoft);
+        mixShader.setUniformf("u_alpha", resultAlpha);
         quad.render(mixShader);
     }
 

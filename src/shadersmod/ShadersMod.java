@@ -18,6 +18,8 @@ import mindustry.mod.Mod;
  *         всем турелям на патронах цветом снаряда (CasingFx), частицы стройки цвета пола и дым повреждённых юнитов (Puffs).
  * Этап 4: свечение тория и кинетического сплава (Glow), особые смерти по добившему снаряду (DeathFx),
  *         стекание жидкостей с юнитов по дебаффу (Drips), атмосферная погода (Atmos); гильзы — без огнемётов, сила от турели.
+ * Тени юнитов (UnitShadows): от того же солнца, по форме юнита, мягкие; у пауков — с ногами.
+ * Свет (Lights): тени от источников света в темноте, вспышки с тенями, подсветка граней.
  */
 public class ShadersMod extends Mod{
     /** F2 — в ванили и в клиенте Monolith свободна. Переназначается в «Настройки → Управление». */
@@ -54,6 +56,8 @@ public class ShadersMod extends Mod{
             init("launch", LaunchFx::init);
             init("lobs", Lobs::init);
             init("shadows", Shadows::init);
+            init("unit-shadows", UnitShadows::init);
+            init("lights", Lights::init);
             try{
                 Log.info("[VFX+] casings on @ turrets", CasingFx.install());
                 Log.info("[VFX+] casing force: @", CasingFx.forceLog);

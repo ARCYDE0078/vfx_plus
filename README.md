@@ -9,7 +9,7 @@
 
 ## Установка
 
-В игре: **Моды → Импорт мода → Импорт с GitHub** и ввести
+В игре: **Модификации → Импортировать модификацию → Импортировать модификацию с GitHub** и ввести
 
 ```
 ARCYDE0078/vfx_plus
@@ -63,7 +63,7 @@ bash build-android.sh  # ПК + Android: build/libs/vfx_plus.jar
 
 A client-side visual mod for Mindustry (build **158+**). Safe for multiplayer: nothing changes on the server or for other players.
 
-**Install:** Mods → Import Mod → Import from GitHub → `ARCYDE0078/vfx_plus`, or drop `vfx_plus.jar` from the [latest release](https://github.com/ARCYDE0078/vfx_plus/releases/latest) into your mods folder.
+**Install:** Mods → Import Mod → Import From GitHub → `ARCYDE0078/vfx_plus`, or drop `vfx_plus.jar` from the [latest release](https://github.com/ARCYDE0078/vfx_plus/releases/latest) into your mods folder.
 The jar includes `classes.dex` for Android, but it has not been tested on a phone yet.
 
 **Features**

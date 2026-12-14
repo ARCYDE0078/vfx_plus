@@ -18,6 +18,10 @@ import mindustry.mod.Mod;
  *         всем турелям на патронах цветом снаряда (CasingFx), частицы стройки цвета пола и дым повреждённых юнитов (Puffs).
  * Этап 4: свечение тория и кинетического сплава (Glow), особые смерти по добившему снаряду (DeathFx),
  *         стекание жидкостей с юнитов по дебаффу (Drips), атмосферная погода (Atmos); гильзы — без огнемётов, сила от турели.
+ * Дым пожаров (FireSmoke): свой у каждого горючего, гуще с его количеством.
+ * Производство (Industry): плавильни (SmelterFx) — свет огня, марево, искры при выдаче; буры (DrillFx) —
+ *         насыпь и крошка цвета руды, искры в точках реза, удары ударных, луч плазменных; дробилки — пыль у стены.
+ *         Заводы и нагреватели (PlantFx), генераторы (PowerFx), нефтяная вышка и гидронасос (PumpFx, Stains — лужи).
  * Тени юнитов (UnitShadows): от того же солнца, по форме юнита, мягкие; у пауков — с ногами.
  * Свет (Lights): тени от источников света в темноте, вспышки с тенями, подсветка граней.
  */
@@ -53,6 +57,9 @@ public class ShadersMod extends Mod{
             init("weather", Atmos::init);
             init("sky", Sky::init);
             init("reactors", ReactorFx::init);
+            init("fire-smoke", FireSmoke::init);
+            init("grit", Grit::init);
+            init("industry", Industry::init);
             init("launch", LaunchFx::init);
             init("lobs", Lobs::init);
             init("shadows", Shadows::init);

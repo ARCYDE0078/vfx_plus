@@ -772,6 +772,7 @@ final class Lights{
             shared(out, t.despawnEffect, radius * 0.85f, power * 0.8f, color, 18f);
             shared(out, t.shootEffect, Math.min(28f + root * 3f, 70f), power * 0.65f, color, 10f);
         }
+        unlit(out);
         for(Block b : Vars.content.blocks()){
             if(b instanceof Turret){
                 Effect shoot = ((Turret)b).shootEffect;
@@ -801,6 +802,37 @@ final class Lights{
         exact(out, Fx.chainLightning, 42f, 0.55f, Pal.lancerLaser, 14f);
         exact(out, Fx.chainEmp, 46f, 0.6f, Pal.heal, 16f);
         return out;
+    }
+
+    /**
+     * Пыль, пар и крошку производства берут и некоторые пули — но у постройки это не вспышка:
+     * без этого нефтяная вышка и дробилки мигали тёплым светом от каждой пылинки.
+     */
+    static void unlit(IntMap<Spec> out){
+        for(Block b : Vars.content.blocks()){
+            for(Field field : b.getClass().getFields()){
+                if(field.getType() != Effect.class) continue;
+                String name = field.getName();
+                if(!(name.startsWith("craft") || name.startsWith("update") || name.startsWith("drill")
+                    || name.startsWith("generate") || name.startsWith("consume"))) continue;
+                try{
+                    drop(out, (Effect)field.get(b));
+                }catch(Exception ignored){
+                    //поле из безымянного класса модового блока — тогда его эффект просто останется светить
+                }
+            }
+        }
+    }
+
+    static void drop(IntMap<Spec> out, Effect effect){
+        if(effect == null) return;
+        if(effect instanceof MultiEffect){
+            for(Effect part : ((MultiEffect)effect).effects) drop(out, part);
+        }else if(effect instanceof WrapEffect){
+            drop(out, ((WrapEffect)effect).effect);
+        }else{
+            out.remove(effect.id);
+        }
     }
 
     /** Эффект, общий для многих пуль, светит по самой слабой из них. Составные — разбираем на части. */

@@ -26,6 +26,8 @@ ARCYDE0078/vfx_plus
 - **Разрушение:** юниты и постройки разлетаются на куски своего спрайта, смерть зависит от добившего снаряда, из построек высыпаются ресурсы.
 - **Жидкости:** отражения юнитов, пуль и света; волны от кораблей, шагов и снарядов; с облитых юнитов капает.
 - **Бой и стройка:** следы двигателей, гильзы у всех турелей на патронах, частицы по типу пола, дым повреждённых юнитов.
+- **Производство:** свои эффекты у плавилен, буров, заводов и генераторов. Нефтяная вышка и гидронасос оставляют лужи, смесители припорашивают пол, камера окисления светится боком, отдающим тепло.
+- **Пожары:** дым зависит от того, что горит, и тем гуще, чем больше запас горючего.
 - **Погода:** лужи, молнии, снежный покров, мгла, светящиеся споры.
 - **Реакторы и пуски:** столб дыма у перегретого реактора, объёмный взлёт и посадка капсул.
 - **Свечение** тория и кинетического сплава.
@@ -75,6 +77,8 @@ The jar includes `classes.dex` for Android, but it has not been tested on a phon
 - Units and buildings shatter into pieces of their own sprites; deaths depend on the killing shot; buildings spill their items.
 - Reflections in liquids; waves from ships, steps and shells; liquids drip off units.
 - Engine trails, turret casings, floor-dependent build particles, smoke from damaged units.
+- Custom effects for smelters, drills, factories and generators: extractors leave oil pools and wet ground, mixers dust the floor, the oxidation chamber glows on its heat side.
+- Fire smoke that depends on what burns and how much of it there is.
 - Weather: puddles, lightning, snow cover, haze.
 - Reactor smoke columns; launch and landing pods with real height.
 - Glowing thorium and surge alloy.

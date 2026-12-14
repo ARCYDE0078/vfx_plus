@@ -240,6 +240,9 @@ final class PostFx{
 
     /** Всё, что после захвата: свечение, лучи, итоговая картинка в текущую цель (обычно экран). */
     static void process(){
+        //марево плавилен — пока смешивание ещё включено: это обычная отрисовка батчем в свой маленький буфер
+        boolean haze = Haze.render();
+
         Gl.disable(Gl.blend);
 
         if(glowOn){
@@ -281,6 +284,7 @@ final class PostFx{
         }
 
         //5. итог: смешивание выключено — кадр мира непрозрачный, перекрываем им всё
+        if(haze) Haze.buffer.getTexture().bind(3);
         if(starsOn) starAcc.getTexture().bind(2);
         if(bloomOn) pyr[0].getTexture().bind(1);
         scene.getTexture().bind(0);
@@ -289,6 +293,8 @@ final class PostFx{
         c.setUniformi("u_texture", 0);
         c.setUniformi("u_bloom", 1);
         c.setUniformi("u_stars", 2);
+        c.setUniformi("u_haze", 3);
+        c.setUniformf("u_hazeScale", haze ? 2f * Haze.shift / Core.camera.width : 0f, haze ? 2f * Haze.shift / Core.camera.height : 0f);
         c.setUniformf("u_bloomI", bloomOn ? pBloom : 0f);
         c.setUniformf("u_starI", starsOn ? pStars : 0f);
         c.setUniformf("u_exposure", pExposure);

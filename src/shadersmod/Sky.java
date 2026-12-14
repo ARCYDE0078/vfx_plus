@@ -17,7 +17,7 @@ import mindustry.game.EventType.WorldLoadEvent;
 import mindustry.graphics.Layer;
 
 /**
- * «Высота» над картой: псевдо-3D для того, что поднимается в воздух (дым реакторов, капсулы пусковых площадок и их шлейф).
+ * «Высота» над картой: псевдо-3D для того, что поднимается в воздух (дым реакторов и пожаров, капсулы пусковых площадок и их шлейф).
  *
  * Камера Mindustry смотрит строго сверху и ортографически — высоты у неё нет. Здесь её приделываем: считаем, что камера
  * висит над центром экрана на высоте camH, и точку (x, y) на высоте h проецируем перспективой:
@@ -42,6 +42,13 @@ final class Sky{
 
     static final float zLow = Layer.effect + 0.5f;
     static final float zHigh = Layer.weather - 1.6f;
+    /** Только что родившийся пожарный дым — под язычками пламени (и ниже захвата свечения PostFx: внутри него тёмное бледнеет). */
+    static final float zUnderFire = Layer.bullet - 0.1f;
+    /**
+     * Наклон пожарного столба: сколько карты «вбок и вверх» уходит на единицу высоты. Одна перспектива у центра экрана
+     * поднимает клубы прямо в камеру, и дым лежал на источнике шаром — а так читается столб.
+     */
+    static final float leanX = 0.3f, leanY = 0.7f;
     static final float zGlowLow = Layer.bullet + 0.45f;
     static final float zGlowHigh = Layer.weather - 1.3f;
 
@@ -59,7 +66,10 @@ final class Sky{
     static int cap;
     static P[] ring;
     static int head, alive;
-    static final int SMOKE = 0, EMBER = 1;
+    static final int SMOKE = 0, EMBER = 1, SOOT = 2;
+    /** Отдельное кольцо пожаров (дым, искры, споры), 2/5 общего: как бы долго ни горело, шлейфы капсул и дым реакторов не затираются. */
+    static P[] fireRing;
+    static int fireHead, fireAlive;
     static final Rand rand = new Rand();
     static final Rect view = new Rect();
 
@@ -69,6 +79,11 @@ final class Sky{
         float x, y, h, vx, vy, vh, drag, dragH;
         float r0, r1, life, lifetime, rot, spin;
         float r, g, b, a;
+        /** SOOT: подсветка огнём снизу (пока клуб молодой) и вариант картинки. */
+        float warm;
+        int tex;
+        /** Доля наклона столба (leanX/leanY), 0 — только перспектива. */
+        float lean;
     }
 
     private Sky(){}
@@ -115,6 +130,10 @@ final class Sky{
         cap = n;
         alive = act;
         head = act % n;
+        //пожарный дым живёт секунды — проще начать кольцо заново, чем переносить
+        fireRing = new P[Math.max(600, n * 2 / 5)];
+        for(int i = 0; i < fireRing.length; i++) fireRing[i] = new P();
+        fireHead = fireAlive = 0;
     }
 
     /**
@@ -129,7 +148,8 @@ final class Sky{
 
     static void clear(){
         for(P p : ring) p.active = false;
-        alive = 0;
+        for(P p : fireRing) p.active = false;
+        alive = fireAlive = 0;
     }
 
     /** Камеру этого кадра — до любых project(). Дёшево, зовут все, кто рисует «в высоте». */
@@ -161,8 +181,22 @@ final class Sky{
         P p = ring[head];
         head = (head + 1) % cap;
         if(!p.active) alive++;
+        return start(p, kind, x, y, h, lifetime);
+    }
+
+    /** То же из кольца пожаров. */
+    static P obtainFire(int kind, float x, float y, float h, float lifetime){
+        P p = fireRing[fireHead];
+        fireHead = (fireHead + 1) % fireRing.length;
+        if(!p.active) fireAlive++;
+        return start(p, kind, x, y, h, lifetime);
+    }
+
+    static P start(P p, int kind, float x, float y, float h, float lifetime){
         p.active = true;
         p.kind = kind;
+        p.warm = 0f;
+        p.lean = 0f;
         p.x = x;
         p.y = y;
         p.h = h;
@@ -189,7 +223,14 @@ final class Sky{
     }
 
     static P ember(float x, float y, float h, float lifetime, float r0, float r1, float r, float g, float b, float a){
-        P p = obtain(EMBER, x, y, h, lifetime);
+        return glow(obtain(EMBER, x, y, h, lifetime), r0, r1, r, g, b, a);
+    }
+
+    static P fireEmber(float x, float y, float h, float lifetime, float r0, float r1, float r, float g, float b, float a){
+        return glow(obtainFire(EMBER, x, y, h, lifetime), r0, r1, r, g, b, a);
+    }
+
+    static P glow(P p, float r0, float r1, float r, float g, float b, float a){
         p.r0 = r0;
         p.r1 = r1;
         p.r = r;
@@ -199,7 +240,21 @@ final class Sky{
         return p;
     }
 
-    static void update(P p, float dt){
+    /** Клуб пожарного дыма (комковатый, в кольце пожаров). Цвет, альфу и скорости задаёт вызывающий. */
+    static P soot(float x, float y, float h, float lifetime, float r0, float r1){
+        P p = obtainFire(SOOT, x, y, h, lifetime);
+        p.r0 = r0;
+        p.r1 = r1;
+        //почти не крутится: освещённый бок должен смотреть к солнцу
+        p.rot = rand.range(30f);
+        p.spin = rand.range(0.08f);
+        p.tex = rand.random(3);
+        p.lean = 1f;
+        return p;
+    }
+
+    /** Шаг клуба; false — отжил. */
+    static boolean update(P p, float dt){
         float drag = Math.max(0f, 1f - p.drag * dt);
         p.vx *= drag;
         p.vy *= drag;
@@ -212,16 +267,14 @@ final class Sky{
         p.h = Math.max(0f, p.h + p.vh * dt);
         p.rot += p.spin * dt;
         p.life += dt;
-        if(p.life >= p.lifetime){
-            p.active = false;
-            alive--;
-        }
+        if(p.life >= p.lifetime) p.active = false;
+        return p.active;
     }
 
     static void draw(){
         int lim = FxSettings.skyLimit();
         if(lim != cap) resize(lim);
-        if(alive <= 0 || Vars.state.isMenu()) return;
+        if((alive <= 0 && fireAlive <= 0) || Vars.state.isMenu()) return;
         float dt = Vars.state.isPaused() ? 0f : Time.delta;
         boolean show = FxSettings.on();
         frame();
@@ -232,38 +285,54 @@ final class Sky{
         for(int i = 0; i < cap; i++){
             P p = ring[i];
             if(!p.active) continue;
-            if(dt > 0f) update(p, dt);
-            if(!p.active || !show) continue;
-
-            float fin = Mathf.clamp(p.life / p.lifetime), fout = 1f - fin;
-            float s = project(p.x, p.y, p.h);
-            float sx = px, sy = py;
-            float rad = Mathf.lerp(p.r0, p.r1, 1f - fout * fout) * s;
-            if(sx + rad < view.x || sx - rad > view.x + view.width || sy + rad < view.y || sy - rad > view.y + view.height) continue;
-
-            if(p.kind == SMOKE){
-                //быстро появиться, долго таять; у камеры («пролетел мимо») — растворяется
-                float alpha = p.a * Mathf.clamp(fin * 10f) * fout * Mathf.clamp((kMax - depth(p.h)) * 6f);
-                if(alpha <= 0.004f) continue;
-                Draw.z(p.h < lowH ? zLow : zHigh);
-                //тёмная подложка со сдвигом от солнца (вниз-влево, как тени юнитов): клуб читается объёмным
-                Draw.color(p.r * 0.55f, p.g * 0.53f, p.b * 0.52f, alpha * 0.55f);
-                Draw.rect(soft, sx - rad * 0.12f, sy - rad * 0.2f, rad * 2f, rad * 1.9f, p.rot);
-                Draw.color(p.r, p.g, p.b, alpha);
-                Draw.rect(soft, sx, sy, rad * 2f, rad * 2f, p.rot);
-            }else{
-                float alpha = p.a * fout;
-                //высокие искры в воду общим сдвигом не отражаем (см. Reflections.noReflect); низкие — честно, как пули
-                if(p.h >= lowH) Reflections.noReflect(sx, sy, rad * 1.4f + 6f, Mathf.clamp(alpha * 3f));
-                Draw.z(p.h < lowH ? zGlowLow : zGlowHigh);
-                Draw.blend(Blending.additive);
-                Draw.color(p.r, p.g * (0.6f + 0.4f * fout), p.b, alpha);
-                Draw.rect(soft, sx, sy, rad * 2f, rad * 2f);
-                Draw.blend();
-            }
+            if(dt > 0f && !update(p, dt)) alive--;
+            else if(show) draw(p, soft);
+        }
+        for(P p : fireRing){
+            if(!p.active) continue;
+            if(dt > 0f && !update(p, dt)) fireAlive--;
+            else if(show) draw(p, soft);
         }
 
         Draw.reset();
         Draw.z(z);
+    }
+
+    static void draw(P p, TextureRegion soft){
+        float fin = Mathf.clamp(p.life / p.lifetime), fout = 1f - fin;
+        float tilt = p.lean * Math.max(0f, p.h - 3f);
+        float s = project(p.x + tilt * leanX, p.y + tilt * leanY, p.h);
+        float sx = px, sy = py;
+        float rad = Mathf.lerp(p.r0, p.r1, 1f - fout * fout) * s;
+        if(sx + rad < view.x || sx - rad > view.x + view.width || sy + rad < view.y || sy - rad > view.y + view.height) return;
+
+        if(p.kind == SMOKE){
+            //быстро появиться, долго таять; у камеры («пролетел мимо») — растворяется
+            float alpha = p.a * Mathf.clamp(fin * 10f) * fout * Mathf.clamp((kMax - depth(p.h)) * 6f);
+            if(alpha <= 0.004f) return;
+            Draw.z(p.h < lowH ? zLow : zHigh);
+            //тёмная подложка со сдвигом от солнца (вниз-влево, как тени юнитов): клуб читается объёмным
+            Draw.color(p.r * 0.55f, p.g * 0.53f, p.b * 0.52f, alpha * 0.55f);
+            Draw.rect(soft, sx - rad * 0.12f, sy - rad * 0.2f, rad * 2f, rad * 1.9f, p.rot);
+            Draw.color(p.r, p.g, p.b, alpha);
+            Draw.rect(soft, sx, sy, rad * 2f, rad * 2f, p.rot);
+        }else if(p.kind == SOOT){
+            //густой дым держится почти до конца и тает в последней трети
+            float alpha = p.a * Mathf.clamp(fin * 6f) * Mathf.clamp(fout * 1.6f) * Mathf.clamp((kMax - depth(p.h)) * 6f);
+            if(alpha <= 0.004f) return;
+            float w = p.warm * Mathf.clamp(1f - fin * 3.5f) * 0.7f;
+            Draw.z(p.h < 9f ? zUnderFire : p.h < lowH ? zLow : zHigh);
+            Draw.color(Mathf.lerp(p.r, 1f, w), Mathf.lerp(p.g, 0.42f, w), Mathf.lerp(p.b, 0.12f, w), alpha);
+            Draw.rect(FireSmoke.tex(p.tex), sx, sy, rad * 2.2f, rad * 2.2f, p.rot);
+        }else{
+            float alpha = p.a * fout;
+            //высокие искры в воду общим сдвигом не отражаем (см. Reflections.noReflect); низкие — честно, как пули
+            if(p.h >= lowH) Reflections.noReflect(sx, sy, rad * 1.4f + 6f, Mathf.clamp(alpha * 3f));
+            Draw.z(p.h < lowH ? zGlowLow : zGlowHigh);
+            Draw.blend(Blending.additive);
+            Draw.color(p.r, p.g * (0.6f + 0.4f * fout), p.b, alpha);
+            Draw.rect(soft, sx, sy, rad * 2f, rad * 2f);
+            Draw.blend();
+        }
     }
 }

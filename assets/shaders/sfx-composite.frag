@@ -4,6 +4,8 @@
 uniform sampler2D u_texture;   // сцена
 uniform sampler2D u_bloom;     // свечение (уровень 0 пирамиды после сложения)
 uniform sampler2D u_stars;     // лучи-звёзды (при выключенных u_starI = 0)
+uniform sampler2D u_haze;      // марево над плавильнями: rg = 0.5 + сдвиг (при u_hazeScale = 0 не читается)
+uniform vec2 u_hazeScale;
 uniform float u_bloomI;
 uniform float u_starI;
 uniform float u_exposure;
@@ -17,11 +19,15 @@ uniform vec3 u_highlight;
 varying vec2 v_uv;
 
 void main(){
-    vec3 c = texture2D(u_texture, v_uv).rgb;
+    vec2 uv = v_uv;
+    if(u_hazeScale.x > 0.0){
+        uv += (texture2D(u_haze, v_uv).rg - vec2(128.0 / 255.0)) * u_hazeScale;
+    }
+    vec3 c = texture2D(u_texture, uv).rgb;
     // свечение кладём «экраном», а не простым сложением (0.5.5): на тёмном фоне ореол тот же,
     // а уже светлое (постройки, юниты, вспышки лечения во всю постройку) не выбеливается —
     // чем светлее пиксель, тем меньше к нему добавляется
-    vec3 b = texture2D(u_bloom, v_uv).rgb * u_bloomI + texture2D(u_stars, v_uv).rgb * u_starI;
+    vec3 b = texture2D(u_bloom, uv).rgb * u_bloomI + texture2D(u_stars, uv).rgb * u_starI;
     c += b * (1.0 - c);
 
     c = clamp(c * u_exposure, 0.0, 1.0);

@@ -54,7 +54,12 @@ final class FxSettings{
     shadowSun = "sfx-shadow-sun",
     flash = "sfx-flash",
     lampShadows = "sfx-lamp-shadows",
-    relief = "sfx-relief";
+    relief = "sfx-relief",
+    fireSmoke = "sfx-fire-smoke",
+    smelters = "sfx-smelters",
+    drills = "sfx-drills",
+    plants = "sfx-plants",
+    generators = "sfx-generators";
 
     // Пресеты двумя рядами (0.5.6, отзыв: «сделай пресеты для уровней качества»): каждый ключ — ровно в одном ряду,
     // поэтому ряды не перетирают друг друга. «Качество» — только то, что стоит кадров: разрешение и ширина свечения,
@@ -76,21 +81,21 @@ final class FxSettings{
     /** Ряд «Качество»: порядок значений в qualityLevels[i]. */
     static final String[] qualityKeys = {radius, quality, reflect, ripple, shards, shardLife,
         trails, items, casings, placeFx, smoke, deaths, drips, weather, reactors, launch, skyLimit, waves, shadows,
-        flash, lampShadows, relief, unitShadows};
+        flash, lampShadows, relief, unitShadows, fireSmoke, smelters, drills, plants, generators};
     // уровней свечения (ширина), разрешение свечения 0=1/4 1=1/2, отражения%, рябь%, осколки%, жизнь осколков (с),
     // следы двигателей%, ресурсы из построек%, гильзы%, частицы стройки%, дым повреждённых%, особые смерти%,
     // стекание жидкостей%, атмосфера погоды%, дым перегретых реакторов%, запуск капсул%, лимит клубов дыма (шт., 0.5.9),
     // волны на воде% (0.6.0), сила теней% (0.7.0; на «Низком» выключены). Длина теней — в ряду «Стиль».
     // свет вспышек%, тени от источников света, подсветка граней% (0.9; на «Низком» выключены), тени юнитов% (там же;
-    // «выкл» — ванильные).
+    // «выкл» — ванильные), дым пожаров% (0.10), эффекты плавилен% и буров% (0.11), заводов% и генераторов% (0.12).
     // «Ультра»: запуск капсул 200% — до пресетов ползунок мог стоять на 200, и «Ультра» со 100% «съела» длинный
     // дымовой шлейф площадок (0.5.6 → 0.5.8; на 200% клубы шлейфа вдвое гуще и сливаются в сплошную полосу).
     // «Высокое» = прежние умолчания. Низкое — для телефона: свечение в 1/4 экрана и 3 уровня, без отражений, частиц ~треть
     static final int[][] qualityLevels = {
-        {3, 0, 0, 0, 30, 2, 40, 30, 30, 30, 30, 40, 30, 40, 50, 60, 1500, 40, 0, 0, 0, 0, 0},
-        {4, 0, 70, 60, 60, 3, 70, 60, 60, 60, 60, 70, 60, 70, 80, 100, 3000, 70, 100, 70, 100, 100, 100},
-        {5, 1, 100, 100, 100, 4, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 4000, 100, 100, 100, 100, 100, 100},
-        {6, 1, 100, 100, 150, 6, 150, 150, 150, 150, 150, 150, 150, 150, 150, 200, 10000, 150, 100, 100, 100, 100, 100}};
+        {3, 0, 0, 0, 30, 2, 40, 30, 30, 30, 30, 40, 30, 40, 50, 60, 1500, 40, 0, 0, 0, 0, 0, 40, 40, 40, 40, 40},
+        {4, 0, 70, 60, 60, 3, 70, 60, 60, 60, 60, 70, 60, 70, 80, 100, 3000, 70, 100, 70, 100, 100, 100, 70, 70, 70, 70, 70},
+        {5, 1, 100, 100, 100, 4, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 4000, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100},
+        {6, 1, 100, 100, 150, 6, 150, 150, 150, 150, 150, 150, 150, 150, 150, 200, 10000, 150, 100, 100, 100, 100, 100, 150, 150, 150, 150, 150}};
     static final String[] qualityNames = {"sfx.preset.low", "sfx.preset.medium", "sfx.preset.high", "sfx.preset.ultra"};
     /** Уровень по умолчанию — «Высокое». */
     static final int defaultQuality = 2;
@@ -250,6 +255,7 @@ final class FxSettings{
             t.sliderPref(casings, def(casings), 0, 200, 10, FxSettings::count);
             t.sliderPref(placeFx, def(placeFx), 0, 200, 10, FxSettings::count);
             t.sliderPref(smoke, def(smoke), 0, 200, 10, FxSettings::count);
+            t.sliderPref(fireSmoke, def(fireSmoke), 0, 200, 10, FxSettings::count);
 
             t.pref(new Header("sfx-header-stage4"));
             t.sliderPref(glow, def(glow), 0, 200, 10, FxSettings::power);
@@ -258,6 +264,10 @@ final class FxSettings{
             t.sliderPref(weather, def(weather), 0, 200, 10, FxSettings::count);
 
             t.pref(new Header("sfx-header-machines"));
+            t.sliderPref(smelters, def(smelters), 0, 200, 10, FxSettings::count);
+            t.sliderPref(drills, def(drills), 0, 200, 10, FxSettings::count);
+            t.sliderPref(plants, def(plants), 0, 200, 10, FxSettings::count);
+            t.sliderPref(generators, def(generators), 0, 200, 10, FxSettings::count);
             t.sliderPref(reactors, def(reactors), 0, 200, 10, FxSettings::count);
             t.sliderPref(launch, def(launch), 0, 200, 10, FxSettings::count);
             t.sliderPref(skyLimit, def(skyLimit), 1000, 20000, 500, v -> v + " " + Core.bundle.get("sfx.puffs"));

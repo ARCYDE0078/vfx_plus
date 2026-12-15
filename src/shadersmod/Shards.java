@@ -173,6 +173,8 @@ final class Shards{
     /** Обычная гибель (и все постройки). */
     static final Style std = new Style();
     static Style cur = std;
+    /** Не null — shatter() складывает куски сюда (без физики и без кольца): так AssembleFx получает готовые детали юнита. */
+    static arc.struct.Seq<Shard> capture;
 
     private Shards(){}
 
@@ -587,7 +589,8 @@ final class Shards{
             float ex = ax[u] - ax[v], ey = ay[u] - ay[v];
             float len = Mathf.len(ex, ey);
             int rest = m - 1 - v;
-            if(len > jag && k + 1 + rest <= MAXV && rand.chance(0.65f)){
+            //(в режиме capture края прямые: соседние детали собранного юнита должны смыкаться без щелей)
+            if(capture == null && len > jag && k + 1 + rest <= MAXV && rand.chance(0.65f)){
                 float nx = ey / len, ny = -ex / len;
                 float dc = Math.abs((gcx - ax[v]) * nx + (gcy - ay[v]) * ny);
                 float off = rand.range(Math.min(len * 0.16f, dc * 0.4f));
@@ -641,9 +644,16 @@ final class Shards{
      */
     static void spawn(int k, float gcx, float gcy, float px, float py, float visArea, boolean big, boolean crumb, boolean cellHit){
         if(k < 3) return;
-        Shard s = ring[head];
-        head = (head + 1) % cap;
-        if(!s.active) alive++;
+        Shard s;
+        if(capture != null){
+            //режим «только геометрия» (AssembleFx): кусок живёт сам по себе, в кольцо не попадает
+            s = new Shard();
+            capture.add(s);
+        }else{
+            s = ring[head];
+            head = (head + 1) % cap;
+            if(!s.active) alive++;
+        }
 
         TextureRegion r = cr;
         float w = cw, h = ch;
@@ -996,6 +1006,80 @@ final class Shards{
             vert(1, i, cRim, mix, uu, vv);
             vert(2, b, cRim, mix, uu, vv);
             vert(3, c, cRim, mix, uu, vv);
+            Draw.vert(tex, verts, 0, 24);
+        }
+    }
+
+    /** Рабочие массивы обрезки треугольника полуплоскостью: до 4 вершин (x, y, u, v). */
+    private static final float[] clx = new float[4], cly = new float[4], clu = new float[4], clv = new float[4];
+
+    /**
+     * Как fan (один цвет на весь кусок), но рисуется только та часть, что лежит по «положительную» сторону
+     * прямой мира: px*nx + py*ny >= d. Нужно, чтобы деталь вылезала из блока: внутри блока видна одна половина (под крышкой),
+     * снаружи — другая, а шов ровно по грани. Каждый треугольник веера (0,i,b) и (b,c,0) режется отдельно, uv — интерполяцией.
+     */
+    static void fanClip(Shard s, boolean overlay, float x, float y, float scale, float grow, float color, float mix,
+                        float nx, float ny, float d){
+        int k = overlay ? s.k2 : s.k;
+        float[] lxs = overlay ? s.lx2 : s.lx, lys = overlay ? s.ly2 : s.ly, uu = overlay ? s.u2 : s.u, vv = overlay ? s.v2 : s.v;
+        Texture tex = overlay ? s.tex2 : s.tex;
+        float cos = Mathf.cosDeg(s.rot) * scale, sin = Mathf.sinDeg(s.rot) * scale;
+        for(int m = 0; m <= k; m++){
+            float lx = lxs[m], ly = lys[m];
+            if(grow != 0f && !overlay){
+                lx += s.ex[m] * grow;
+                ly += s.ey[m] * grow;
+            }
+            wx[m] = x + lx * cos - ly * sin;
+            wy[m] = y + lx * sin + ly * cos;
+        }
+        for(int i = 1; i <= k; i += 2){
+            int b, c;
+            if(i == k){
+                b = 1;
+                c = 1;
+            }else{
+                b = i + 1;
+                c = i + 2 > k ? 1 : i + 2;
+            }
+            clipTri(tex, 0, i, b, uu, vv, color, mix, nx, ny, d);
+            if(c != b) clipTri(tex, b, c, 0, uu, vv, color, mix, nx, ny, d);
+        }
+    }
+
+    private static void clipTri(Texture tex, int a, int b, int c, float[] uu, float[] vv, float color, float mix,
+                                float nx, float ny, float d){
+        int n = 0;
+        for(int e = 0; e < 3; e++){
+            int p = e == 0 ? a : e == 1 ? b : c, q = e == 0 ? b : e == 1 ? c : a;
+            float sp = wx[p] * nx + wy[p] * ny - d, sq = wx[q] * nx + wy[q] * ny - d;
+            if(sp >= 0f){
+                clx[n] = wx[p];
+                cly[n] = wy[p];
+                clu[n] = uu[p];
+                clv[n] = vv[p];
+                n++;
+            }
+            if((sp >= 0f) != (sq >= 0f)){
+                float f = sp / (sp - sq);
+                clx[n] = wx[p] + (wx[q] - wx[p]) * f;
+                cly[n] = wy[p] + (wy[q] - wy[p]) * f;
+                clu[n] = uu[p] + (uu[q] - uu[p]) * f;
+                clv[n] = vv[p] + (vv[q] - vv[p]) * f;
+                n++;
+            }
+        }
+        if(n < 3) return;
+        for(int j = 1; j + 1 < n; j++){
+            for(int v4 = 0; v4 < 4; v4++){
+                int o = v4 * 6, id = v4 == 0 ? 0 : v4 == 1 ? j : j + 1;
+                verts[o] = clx[id];
+                verts[o + 1] = cly[id];
+                verts[o + 2] = color;
+                verts[o + 3] = clu[id];
+                verts[o + 4] = clv[id];
+                verts[o + 5] = mix;
+            }
             Draw.vert(tex, verts, 0, 24);
         }
     }

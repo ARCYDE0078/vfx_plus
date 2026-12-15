@@ -22,6 +22,7 @@ import mindustry.mod.Mod;
  * Производство (Industry): плавильни (SmelterFx) — свет огня, марево, искры при выдаче; буры (DrillFx) —
  *         насыпь и крошка цвета руды, искры в точках реза, удары ударных, луч плазменных; дробилки — пыль у стены.
  *         Заводы и нагреватели (PlantFx), генераторы (PowerFx), нефтяная вышка и гидронасос (PumpFx, Stains — лужи).
+ * Следы гусениц танков (Treads): отпечатки протектора под каждой гусеницей, цвет и глубина — от пола.
  * Тени юнитов (UnitShadows): от того же солнца, по форме юнита, мягкие; у пауков — с ногами.
  * Свет (Lights): тени от источников света в темноте, вспышки с тенями, подсветка граней.
  */
@@ -54,12 +55,15 @@ public class ShadersMod extends Mod{
             init("glow", Glow::init);
             init("deaths", DeathFx::init);
             init("drips", Drips::init);
+            init("treads", Treads::init);
             init("weather", Atmos::init);
             init("sky", Sky::init);
             init("reactors", ReactorFx::init);
             init("fire-smoke", FireSmoke::init);
             init("grit", Grit::init);
             init("industry", Industry::init);
+            init("nodes", NodeFx::init);
+            init("assemble", AssembleFx::init);
             init("launch", LaunchFx::init);
             init("lobs", Lobs::init);
             init("shadows", Shadows::init);

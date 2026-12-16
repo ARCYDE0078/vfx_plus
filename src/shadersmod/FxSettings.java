@@ -62,7 +62,17 @@ final class FxSettings{
     generators = "sfx-generators",
     nodes = "sfx-nodes",
     assemble = "sfx-assemble",
-    treads = "sfx-treads";
+    treads = "sfx-treads",
+    blasts = "sfx-blasts",
+    shields = "sfx-shields",
+    refract = "sfx-refract",
+    turretHeat = "sfx-turret-heat",
+    driver = "sfx-driver",
+    repair = "sfx-repair",
+    boost = "sfx-overdrive",
+    shock = "sfx-shockwave",
+    coreFx = "sfx-core",
+    decor = "sfx-decor";
 
     // Пресеты двумя рядами (0.5.6, отзыв: «сделай пресеты для уровней качества»): каждый ключ — ровно в одном ряду,
     // поэтому ряды не перетирают друг друга. «Качество» — только то, что стоит кадров: разрешение и ширина свечения,
@@ -84,21 +94,24 @@ final class FxSettings{
     /** Ряд «Качество»: порядок значений в qualityLevels[i]. */
     static final String[] qualityKeys = {radius, quality, reflect, ripple, shards, shardLife,
         trails, items, casings, placeFx, smoke, deaths, drips, weather, reactors, launch, skyLimit, waves, shadows,
-        flash, lampShadows, relief, unitShadows, fireSmoke, smelters, drills, plants, generators, nodes, assemble, treads};
+        flash, lampShadows, relief, unitShadows, fireSmoke, smelters, drills, plants, generators, nodes, assemble, treads, blasts,
+        shields, refract, turretHeat, driver, repair, boost, shock, coreFx, decor};
     // уровней свечения (ширина), разрешение свечения 0=1/4 1=1/2, отражения%, рябь%, осколки%, жизнь осколков (с),
     // следы двигателей%, ресурсы из построек%, гильзы%, частицы стройки%, дым повреждённых%, особые смерти%,
     // стекание жидкостей%, атмосфера погоды%, дым перегретых реакторов%, запуск капсул%, лимит клубов дыма (шт., 0.5.9),
     // волны на воде% (0.6.0), сила теней% (0.7.0; на «Низком» выключены). Длина теней — в ряду «Стиль».
     // свет вспышек%, тени от источников света, подсветка граней% (0.9; на «Низком» выключены), тени юнитов% (там же;
-    // «выкл» — ванильные), дым пожаров% (0.10), эффекты плавилен% и буров% (0.11), заводов% и генераторов% (0.12), узлов% (0.14), сборки юнитов% (0.15), следов гусениц% (0.15).
+    // «выкл» — ванильные), дым пожаров% (0.10), эффекты плавилен% и буров% (0.11), заводов% и генераторов% (0.12), узлов% (0.14), сборки юнитов% (0.15), следов гусениц% (0.15), взрывов реакторов% (0.16; «выкл» — ванильные),
+    // щитов%, преломления под щитом%, накала турелей%, масс-катапульт% (0.16; преломление на «Низком» выключено),
+    // ремонта%, ускорения%, ударной башни%, ядра%, мелочей% (0.16).
     // «Ультра»: запуск капсул 200% — до пресетов ползунок мог стоять на 200, и «Ультра» со 100% «съела» длинный
     // дымовой шлейф площадок (0.5.6 → 0.5.8; на 200% клубы шлейфа вдвое гуще и сливаются в сплошную полосу).
     // «Высокое» = прежние умолчания. Низкое — для телефона: свечение в 1/4 экрана и 3 уровня, без отражений, частиц ~треть
     static final int[][] qualityLevels = {
-        {3, 0, 0, 0, 30, 2, 40, 30, 30, 30, 30, 40, 30, 40, 50, 60, 1500, 40, 0, 0, 0, 0, 0, 40, 40, 40, 40, 40, 40, 40, 40},
-        {4, 0, 70, 60, 60, 3, 70, 60, 60, 60, 60, 70, 60, 70, 80, 100, 3000, 70, 100, 70, 100, 100, 100, 70, 70, 70, 70, 70, 70, 70, 70},
-        {5, 1, 100, 100, 100, 4, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 4000, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100},
-        {6, 1, 100, 100, 150, 6, 150, 150, 150, 150, 150, 150, 150, 150, 150, 200, 10000, 150, 100, 100, 100, 100, 100, 150, 150, 150, 150, 150, 150, 150, 150}};
+        {3, 0, 0, 0, 30, 2, 40, 30, 30, 30, 30, 40, 30, 40, 50, 60, 1500, 40, 0, 0, 0, 0, 0, 40, 40, 40, 40, 40, 40, 40, 40, 40, 40, 0, 40, 40, 40, 40, 40, 40, 40},
+        {4, 0, 70, 60, 60, 3, 70, 60, 60, 60, 60, 70, 60, 70, 80, 100, 3000, 70, 100, 70, 100, 100, 100, 70, 70, 70, 70, 70, 70, 70, 70, 70, 70, 100, 70, 70, 70, 70, 70, 70, 70},
+        {5, 1, 100, 100, 100, 4, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 4000, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100},
+        {6, 1, 100, 100, 150, 6, 150, 150, 150, 150, 150, 150, 150, 150, 150, 200, 10000, 150, 100, 100, 100, 100, 100, 150, 150, 150, 150, 150, 150, 150, 150, 150, 150, 100, 150, 150, 150, 150, 150, 150, 150}};
     static final String[] qualityNames = {"sfx.preset.low", "sfx.preset.medium", "sfx.preset.high", "sfx.preset.ultra"};
     /** Уровень по умолчанию — «Высокое». */
     static final int defaultQuality = 2;
@@ -275,6 +288,16 @@ final class FxSettings{
             t.sliderPref(nodes, def(nodes), 0, 200, 10, FxSettings::count);
             t.sliderPref(assemble, def(assemble), 0, 200, 10, FxSettings::count);
             t.sliderPref(reactors, def(reactors), 0, 200, 10, FxSettings::count);
+            t.sliderPref(blasts, def(blasts), 0, 200, 10, FxSettings::count);
+            t.sliderPref(shields, def(shields), 0, 200, 10, FxSettings::count);
+            t.sliderPref(refract, def(refract), 0, 200, 10, FxSettings::power);
+            t.sliderPref(turretHeat, def(turretHeat), 0, 200, 10, FxSettings::power);
+            t.sliderPref(driver, def(driver), 0, 200, 10, FxSettings::count);
+            t.sliderPref(repair, def(repair), 0, 200, 10, FxSettings::count);
+            t.sliderPref(boost, def(boost), 0, 200, 10, FxSettings::power);
+            t.sliderPref(shock, def(shock), 0, 200, 10, FxSettings::power);
+            t.sliderPref(coreFx, def(coreFx), 0, 200, 10, FxSettings::power);
+            t.sliderPref(decor, def(decor), 0, 200, 10, FxSettings::count);
             t.sliderPref(launch, def(launch), 0, 200, 10, FxSettings::count);
             t.sliderPref(skyLimit, def(skyLimit), 1000, 20000, 500, v -> v + " " + Core.bundle.get("sfx.puffs"));
         });

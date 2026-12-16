@@ -52,7 +52,10 @@ import mindustry.world.blocks.environment.Floor;
  * в ванильный момент (звук удара и выдача ресурсов привязаны к arrivalDuration — 2.5 с, растянуть нельзя, не трогая игру).
  * Чтобы она летела так же долго, как взлёт (по просьбе игрока), капсула вылетает ЗАРАНЕЕ: момент посадки предсказуем
  * по таймерам площадки (остывание, вода, разгрузка, в кампании — таймер импорта), подлёт landPre тиков идёт до начала
- * ванильного прилёта и переходит в него без шва (см. eta / steer). Курс у всех ОДИН (по просьбе игрока): улетают и прилетают с одной стороны;
+ * ванильного прилёта и переходит в него без шва (см. eta / steer). Прогноз может и не сбыться (вода или разгрузка
+ * замерли), поэтому капсула на подлёте не останавливается никогда: чуть сбавляет ход, а не хватает — падает рядом
+ * с площадкой и сгорает (Wrecks).
+ * Курс у всех ОДИН (по просьбе игрока): улетают и прилетают с одной стороны;
  * путь пологий, чтобы перспектива не разводила капсулы веером (см. gamma). В кампании курс — к сектору назначения,
  * как он лежит на глобусе относительно текущего; посадочные заходят со стороны сектора, шлющего их ресурс (bearing).
  * Набор высоты по дальности цели (profile): сосед — сразу ложится на курс, далёкий сектор — долгий плавный разворот,
@@ -134,6 +137,12 @@ final class LaunchFx{
      * разгон наоборот: торможение с входа, к касанию мягко. Если момент посадки предсказать не вышло — короткий путь, как раньше.
      */
     static final float landPre = 150f, landLenLong = 300f;
+    /** Подлёт не останавливается (см. steer): темп не ниже landPace, за стык с ванильным прилётом — не дальше landOver тиков.
+     *  Если до посадки меньше landMin тиков, заранее не вылетаем. */
+    static final float landPace = 0.6f, landOver = 30f, landMin = 30f;
+    /** Замеры притока воды и разгрузки (Meter): длина окна в тиках и сколько последних окон помнить. */
+    static final float meterWindow = 45f;
+    static final int meterKeep = 4;
     /** Прогноз «никогда» (нет воды, некуда выгружать, нечего импортировать…). */
     static final float never = Float.POSITIVE_INFINITY;
     /** Взлёт: ускорение по пути (на тик²), доля тяги на отрыве и время её набора — капсула уходит за кадр за ~5 с. */
@@ -225,9 +234,11 @@ final class LaunchFx{
         boolean done;
         //посадка: fin — доля пути, dur — всё время посадки (с подлётом), arr — ванильный прилёт, len — длина пути
         float fin, dur, arr, len, rotAmp;
-        /** До касания (тики); подлёт: темп времени капсулы s, догон lag, «потеряна» lost, растворение gone, возраст age. */
-        float rem, s = 1f, lag, lost, gone, age;
-        /** Пошёл ванильный прилёт; подлёт брошен (прогноз сорвался). */
+        /** До касания (тики); подлёт: темп времени капсулы s, «потеряна» lost, возраст age. */
+        float rem, s = 1f, lost, age;
+        /** Стык с ванильным прилётом (см. land): разница во времени lag, её наклон slope и остаток прилёта span на стыке. */
+        float lag, slope, span;
+        /** Пошёл ванильный прилёт; подлёт сорван (прогноз не сбылся) — капсула уходит в крушение. */
         boolean vanilla, abort;
         int seen;
         /** Профиль пути (см. profN): у посадки всегда 0. */
@@ -244,10 +255,57 @@ final class LaunchFx{
 
     static final class PadRec{
         Building build;
-        float water, waterRate, items, itemRate;
-        /** Был ли уже замер: первый берётся как есть (с нуля скользящее среднее раскачивалось бы ~1 с — прогноз врал). */
-        boolean waterSet, itemSet;
+        final Meter water = new Meter(), unload = new Meter();
+        /** Вода и предметы в прошлом кадре. */
+        float liquid;
+        int items;
+        /** Посадка уже предрешена (ждать только таймеров) — см. eta. */
+        boolean sure;
+        /** Подлёт по замерам сорвался: до следующей посадки капсулу заранее выпускаем только по верному прогнозу. */
+        boolean burned;
         int seen;
+    }
+
+    /**
+     * Темп притока воды или разгрузки: среднее по окнам в meterWindow тиков, в прогноз идёт самое МЕДЛЕННОЕ из последних.
+     * Предметы уходят по одному, вода и разгрузка часто идут рывками: по мгновенному темпу площадка «разгружалась» втрое
+     * быстрее, чем на деле, капсула вылетала рано и стояла в воздухе. Занизить темп безвредно — капсула просто появится
+     * позже и ближе.
+     */
+    static final class Meter{
+        final float[] rates = new float[meterKeep];
+        int count, head;
+        float sum, time;
+
+        void add(float amount, float ticks){
+            sum += amount;
+            time += ticks;
+            if(time < meterWindow) return;
+            rates[head] = sum / time;
+            head = (head + 1) % meterKeep;
+            count = Math.min(count + 1, meterKeep);
+            cut();
+        }
+
+        /** Окно прервано (вода под пробку, площадка опустела) — неполное не в счёт. */
+        void cut(){
+            sum = time = 0f;
+        }
+
+        /** Осторожный темп, в тик; 0 — замеров ещё мало или сейчас не идёт. */
+        float slow(){
+            if(count < 2) return 0f;
+            float r = rates[0];
+            for(int i = 1; i < count; i++) r = Math.min(r, rates[i]);
+            return r;
+        }
+
+        /** Самый быстрый из последних — для чужой площадки в очереди: успеет ли она раньше. */
+        float fast(){
+            float r = 0f;
+            for(int i = 0; i < count; i++) r = Math.max(r, rates[i]);
+            return r;
+        }
     }
     static final ObjectMap<LaunchPad, TextureRegion> saved = new ObjectMap<>();
     static final IntFloatMap launched = new IntFloatMap();
@@ -291,6 +349,7 @@ final class LaunchFx{
                 arc.util.Log.err("[VFX+] launch fx", t);
                 pods.clear();
                 landers.clear();
+                Wrecks.clear();
                 arriving.clear();
                 restore();
             }
@@ -305,6 +364,7 @@ final class LaunchFx{
         showArrivals();
         pods.clear();
         landers.clear();
+        Wrecks.clear();
         recs.clear();
         arriving.clear();
         launched.clear();
@@ -382,6 +442,7 @@ final class LaunchFx{
             restore();
             pods.clear();
             landers.clear();
+            Wrecks.clear();
             return;
         }
         swap();
@@ -411,6 +472,8 @@ final class LaunchFx{
         for(TeamData data : Vars.state.teams.present){
             if(data.buildingTree != null) data.buildingTree.intersect(landView, padVisit);
         }
+        //брошенные капсулы: живут сами по себе, уже без площадки
+        Wrecks.draw(dt, amount);
         //площадка ушла из кадра или снесена — её капсулу забываем
         IntMap.Entries<Pod> en = landers.entries();
         while(en.hasNext()){
@@ -642,43 +705,44 @@ final class LaunchFx{
                 landers.remove(b.pos());
                 p = null;
             }
-            //подлёт: следующая посадка скоро — капсула вылетает заранее
+            //подлёт: следующая посадка скоро — капсула вылетает заранее (совсем впритык не стоит: хватит короткого пути)
             float e = eta(b, r);
             if(p == null){
-                if(e > landPre) return;
+                if(e > landPre || e < landMin || (r.burned && !r.sure)) return;
                 p = lander(b, block, b.config, true);
                 p.rem = Math.min(e + p.arr, p.dur);
                 landers.put(b.pos(), p);
             }
             steer(p, e);
-            if(p.abort && p.gone >= 40f){
+            if(p.abort){
+                //площадка не дождётся этой капсулы: та падает рядом и сгорает (дальше живёт сама, см. Wrecks)
+                r.burned = true;
+                Wrecks.crash(p);
                 landers.remove(b.pos());
                 return;
             }
         }else{
             arriving.add(b);
+            r.burned = false;
             float left = (1f - Mathf.clamp(b.arrivingTimer)) * Math.max(block.arrivalDuration, 1f);
             if(p == null){
                 //прилёт без подлёта (не предсказали): короткий путь за ванильное время
                 p = lander(b, block, b.arriving, false);
                 p.rem = left;
-                p.vanilla = true;
                 landers.put(b.pos(), p);
-            }else if(!p.vanilla){
-                //подлёт стыкуется с ванильным прилётом: отставание lag (подлёт ждёт у стыка — вперёд не забегает)
+            }
+            if(!p.vanilla){
+                //подлёт стыкуется с ванильным прилётом: lag > 0 — капсула отстаёт, < 0 — залетела за стык
                 p.vanilla = true;
-                p.abort = false;
-                p.lag = Math.max(0f, p.rem - left);
+                p.lag = p.rem - left;
+                p.slope = 1f - p.s;
+                p.span = Math.max(left, 1f);
             }
-            if(dt > 0f){
-                //стык без рывка: темп s сходится к 1 плавно (с тем, с каким капсула шла на подлёте), пока выбирается
-                //отставание; к касанию отставание прижато к нулю — касание ровно в ванильный момент
-                p.s = Mathf.lerp(p.s, Mathf.clamp(1f + p.lag / 12f, 0f, 2f), 1f - (float)Math.exp(-dt / 10f));
-                p.lag -= dt * (p.s - 1f);
-            }
-            p.lag = Mathf.clamp(p.lag, -left * 0.5f, left * 0.5f);
-            p.rem = left + p.lag;
-            if(dt > 0f) p.gone = Math.max(0f, p.gone - dt);
+            //стык без скачка места и скорости: разница lag гаснет по кубику от темпа на стыке (slope = 1 − s) к нулю
+            //с темпом 1 — касание ровно в ванильный момент
+            float u = 1f - Mathf.clamp(left / p.span), u2 = u * u, u3 = u2 * u;
+            p.rem = left + p.lag * (2f * u3 - 3f * u2 + 1f) + p.slope * p.span * (u3 - 2f * u2 + u);
+            p.s = 1f - (p.lag * (6f * u2 - 6f * u) / p.span + p.slope * (3f * u2 - 4f * u + 1f));
         }
         p.seen = frame;
         if(dt > 0f) p.age += dt;
@@ -705,18 +769,18 @@ final class LaunchFx{
 
     /**
      * Подлёт по прогнозу: темп времени капсулы s = (её запас до стыка + k)/(прогноз + k) — прогноз точный → 1, посадка
-     * откладывается → капсула плавно сбавляет ход (до зависания у стыка), раньше → нагоняет (до ×2). Прогноз пропал больше
-     * чем на секунду или ушёл далеко за подлёт — капсула растворяется (вернётся прогноз — проявится обратно).
+     * раньше → нагоняет (до ×2), откладывается → сбавляет, но не ниже landPace и может залететь за стык на landOver.
+     * Если и так не дождаться (или прогноз пропал) — abort: в воздухе не стоит, а падает (Wrecks.crash) и в подлёт
+     * уже не возвращается, чтобы не мигать вслед за прыгающим прогнозом.
      */
     static void steer(Pod p, float e){
         if(dt <= 0f) return;
         float ahead = p.rem - p.arr;
         p.lost = e == never ? p.lost + dt : 0f;
-        p.abort = p.lost > 60f || (e != never && e > ahead + landPre);
-        float want = p.abort ? 1f : e == never ? 0f : Mathf.clamp((ahead + 10f) / (e + 10f), 0f, 2f);
+        p.abort = p.lost > 20f || (e != never && e > (ahead + landOver) / landPace + 10f);
+        float want = e == never ? landPace : Mathf.clamp((ahead + 10f) / (e + 10f), landPace, 2f);
         p.s = Mathf.lerp(p.s, want, 1f - (float)Math.exp(-dt / 15f));
-        p.rem = Math.max(p.arr, p.rem - dt * p.s);
-        p.gone = p.abort ? p.gone + dt : Math.max(0f, p.gone - dt);
+        p.rem = Math.max(p.arr * 0.3f, p.rem - dt * p.s);
     }
 
     /** Замеры площадки за кадр: приток воды (пока не идёт прилёт — он воду забирает) и темп разгрузки. */
@@ -730,34 +794,23 @@ final class LaunchFx{
             r.build = b;
             recs.put(b.pos(), r);
         }else if(dt > 0f){
-            if(b.arriving == null){
-                r.waterRate = ema(r.waterRate, Math.max(0f, w - r.water) / dt, r.waterSet);
-                r.waterSet = true;
-            }
+            //полный бак притока не показывает
+            if(b.arriving == null && w < block.liquidCapacity - 1f) r.water.add(Math.max(0f, w - r.liquid), dt);
+            else r.water.cut();
             //только пока было что разгружать (пустая площадка — не «разгрузка 0»); после касания предметов разом прибавилось — не замер
-            if(r.items > 0 && it <= r.items){
-                r.itemRate = ema(r.itemRate, (r.items - it) / dt, r.itemSet);
-                r.itemSet = true;
-            }
+            if(r.items > 0 && it > 0 && it <= r.items) r.unload.add(r.items - it, dt);
+            else r.unload.cut();
         }
-        r.water = w;
+        r.liquid = w;
         r.items = it;
         r.seen = frame;
         return r;
     }
 
     /**
-     * Сглаженный темп: рост — быстро (~0.1 с), спад — медленно (~0.7 с). Переоценка притока — капсула прилетит к стыку
-     * чуть раньше и плавно притормозит; недооценка — вылетит поздно и будет гнать, это заметнее.
-     */
-    static float ema(float old, float now, boolean set){
-        if(!set) return now;
-        return Mathf.lerp(old, now, 1f - (float)Math.exp(-dt / (now > old ? 6f : 40f)));
-    }
-
-    /**
      * Через сколько тиков площадка начнёт ванильный прилёт — те же условия, что в LandingPadBuild.updateTile:
-     * остыла (cooldown·cooldownTime — точно), воды ≥ consumeLiquidAmount (по замеру притока), пуста (по замеру разгрузки),
+     * остыла (cooldown·cooldownTime — точно), воды ≥ consumeLiquidAmount (по замеру притока), пуста (по замеру разгрузки);
+     * если ни воды, ни разгрузки ждать не надо, прогноз верный (r.sure) — остались одни таймеры,
      * в кампании ещё таймер импорта предмета (точно: копится на itemCapacity / (темп/60) кадров) и очередь — из готовых
      * площадок с тем же предметом садится та, у кого priority меньше. never — не предвидится.
      */
@@ -767,13 +820,22 @@ final class LaunchFx{
         boolean fake = b.isFake();
         if(!fake && (!Vars.state.isCampaign() || Vars.state.getPlanet().campaignRules.legacyLaunchPads)) return never;
         float t = b.cooldown * block.cooldownTime;
+        r.sure = true;
         //(с читами вода не нужна — ваниль считает эффективность 1)
         if(block.consumeLiquid != null && !b.cheating()){
             float need = block.consumeLiquidAmount - b.liquids.get(block.consumeLiquid);
-            if(need > 0f) t = Math.max(t, r.waterRate > 1e-3f ? need / r.waterRate : never);
+            if(need > 0f){
+                r.sure = false;
+                float rate = r.water.slow();
+                t = Math.max(t, rate > 1e-3f ? need / rate : never);
+            }
         }
         int items = b.items.total();
-        if(items > 0) t = Math.max(t, r.itemRate > 1e-3f ? items / r.itemRate : never);
+        if(items > 0){
+            r.sure = false;
+            float rate = r.unload.slow();
+            t = Math.max(t, rate > 1e-3f ? items / rate : never);
+        }
         if(t == never || fake) return t;
 
         SectorInfo info = Vars.state.rules.sector.info;
@@ -798,10 +860,17 @@ final class LaunchFx{
             Seq<Building> all = data.getBuildings(padBlocks.get(i));
             for(int j = 0; j < all.size; j++){
                 if(!(all.get(j) instanceof LandingPad.LandingPadBuild o) || o == b || o.config != b.config || o.arriving != null) continue;
-                if(o.priority >= b.priority || !o.enabled || o.items.total() > 0) continue;
+                if(o.priority >= b.priority || !o.enabled) continue;
                 LandingPad ob = (LandingPad)o.block;
                 if(o.cooldown * ob.cooldownTime > t) continue;
-                if(ob.consumeLiquid != null && !o.cheating() && o.liquids.get(ob.consumeLiquid) < ob.consumeLiquidAmount) continue;
+                //успеет ли соседка разгрузиться и налить воды к этому моменту (по самому быстрому из её замеров)
+                PadRec or = recs.get(o.pos());
+                int left = o.items.total();
+                if(left > 0 && (or == null || or.unload.fast() * t < left)) continue;
+                if(ob.consumeLiquid != null && !o.cheating()){
+                    float need = ob.consumeLiquidAmount - o.liquids.get(ob.consumeLiquid);
+                    if(need > 0f && (or == null || or.water.fast() * t < need)) continue;
+                }
                 return false;
             }
         }
@@ -835,9 +904,9 @@ final class LaunchFx{
     static void drawPod(Pod p){
         float ax = Mathf.cosDeg(p.gamma) * p.hx, ay = Mathf.cosDeg(p.gamma) * p.hy, ah = Mathf.sinDeg(p.gamma);
         //посадка проявляется в начале захода (короткий путь — часто уже в кадре): вместе с ней и тень
-        //(подлёт, начатый с середины пути, — за 20 тиков; брошенный подлёт растворяется за 40)
+        //(подлёт, начатый с середины пути, — за 20 тиков)
         float fade = p.landing
-            ? Interp.smooth.apply(Mathf.clamp(p.fin / 0.12f)) * Interp.smooth.apply(Mathf.clamp(p.age / 20f)) * (1f - Interp.smooth.apply(Mathf.clamp(p.gone / 40f)))
+            ? Interp.smooth.apply(Mathf.clamp(p.fin / 0.12f)) * Interp.smooth.apply(Mathf.clamp(p.age / 20f))
             : 1f;
         //у самого объектива — растворяется (на этом пути не бывает, страховка)
         float alpha = Mathf.clamp((Sky.kMax - Sky.depth(p.h)) * 8f) * fade;
@@ -848,19 +917,8 @@ final class LaunchFx{
             : Mathf.clamp(p.t / 25f);
         float flick = 0.85f + 0.15f * Mathf.sin(Time.time * 1.7f + p.x0) + rand.range(0.06f);
 
-        //тень на земле: уходит по солнцу, растёт и размывается с высотой
         float hr = p.h / p.sc;
-        float sh = Mathf.clamp(1f - hr / 220f);
-        if(sh > 0f){
-            float blur = Mathf.clamp(hr / 110f);
-            float sx = p.gx + sunX * p.h * 0.5f, sy = p.gy + sunY * p.h * 0.5f;
-            float grow = 1f + hr / 160f;
-            Draw.z(zShadow);
-            Draw.color(0f, 0f, 0f, 0.42f * sh * (1f - blur) * fade);
-            Draw.rect(p.region, sx, sy, p.w * grow, p.hh * grow, p.rot);
-            Draw.color(0f, 0f, 0f, 0.4f * sh * (0.35f + 0.65f * blur) * fade);
-            Draw.rect(Puffs.soft(), sx, sy, p.w * grow * 1.35f, p.w * grow * 1.35f);
-        }
+        podShadow(p.region, p.gx, p.gy, p.h, p.sc, p.w, p.hh, p.rot, fade);
 
         if(alpha <= 0f) return;
 
@@ -942,6 +1000,21 @@ final class LaunchFx{
         Draw.color();
 
         mirrorPod(p, alpha, thr, sv, s0, dx, dy);
+    }
+
+    /** Тень на земле: уходит по солнцу, растёт и размывается с высотой. */
+    static void podShadow(TextureRegion region, float gx, float gy, float h, float sc, float w, float hh, float rot, float fade){
+        float hr = h / sc;
+        float sh = Mathf.clamp(1f - hr / 220f);
+        if(sh <= 0f) return;
+        float blur = Mathf.clamp(hr / 110f);
+        float sx = gx + sunX * h * 0.5f, sy = gy + sunY * h * 0.5f;
+        float grow = 1f + hr / 160f;
+        Draw.z(zShadow);
+        Draw.color(0f, 0f, 0f, 0.42f * sh * (1f - blur) * fade);
+        Draw.rect(region, sx, sy, w * grow, hh * grow, rot);
+        Draw.color(0f, 0f, 0f, 0.4f * sh * (0.35f + 0.65f * blur) * fade);
+        Draw.rect(Puffs.soft(), sx, sy, w * grow * 1.35f, w * grow * 1.35f);
     }
 
     /**

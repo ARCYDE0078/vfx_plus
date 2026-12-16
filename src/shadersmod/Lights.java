@@ -660,6 +660,11 @@ final class Lights{
         if(specs == null) specs = buildSpecs();
         Groups.draw.each(effects);
         Groups.bullet.each(beams);
+        Blasts.lights();
+        ShieldFx.lights();
+        DriverFx.lights();
+        Industry.lights();
+        Wrecks.lights();
         //лишние — самые слабые — выбрасываем
         if(flashes > flashCap){
             for(int k = 0; k < flashCap; k++){

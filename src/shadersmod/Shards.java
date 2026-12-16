@@ -265,6 +265,21 @@ final class Shards{
         shatter(r, null, false, null, null, null, build.x, build.y, rot, pieces, crumbs, speed, 0f, 0f, 2f, 0.9f);
     }
 
+    /** Обугленный корпус посадочной капсулы: тёмные куски, недалеко и с долгим жаром. */
+    static final Style charred = new Style().tint(0.3f, 0.27f, 0.25f).hot(1f, 0.38f, 0.08f);
+
+    /** Сгоревшая капсула (Wrecks) разваливается; режем по эллипсу — пустые углы спрайта и так прозрачны. */
+    static void onWreck(TextureRegion r, float x, float y, float rot){
+        float a = amount();
+        if(a <= 0f || r == null || !r.found()) return;
+        charred.lift = 0.6f;
+        charred.heatLife = 1.4f;
+        cur = charred;
+        int pieces = Mathf.clamp(Math.round(13f * a), 3, 40);
+        shatter(r, null, true, null, null, null, x, y, rot, pieces, Mathf.clamp(pieces / 2, 2, 20), 0.6f, 0f, 0f, 3f, 0.75f);
+        cur = std;
+    }
+
     // ---------- раскол ----------
 
     /** Альфа маски в нормированных координатах иконки (0..1, y вверх). Без маски — эллипс (юниты) или весь квадрат. */

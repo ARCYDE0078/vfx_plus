@@ -305,6 +305,8 @@ final class PostFx{
         c.setUniformf("u_aspect", (float)scene.getWidth() / scene.getHeight(), 1f);
         c.setUniformf("u_shadow", shadowTint[0], shadowTint[1], shadowTint[2]);
         c.setUniformf("u_highlight", highlightTint[0], highlightTint[1], highlightTint[2]);
+        Blasts.uniforms(c);
+        ShieldFx.uniforms(c);
         quad.render(c);
 
         //батч сам ставит своё смешивание при каждом flush, но лучше не оставлять GL в чужом состоянии

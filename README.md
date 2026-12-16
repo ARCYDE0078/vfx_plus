@@ -31,8 +31,11 @@ ARCYDE0078/vfx_plus
 - **Силовые узлы** Серпуло и Эрекира мягко пульсируют по мере нагрузки.
 - **Следы гусениц** остаются у всех танков (в том числе модовых), цвет и глубина зависят от пола; на воде и под постройками следов нет.
 - **Пожары:** дым зависит от того, что горит, и тем гуще, чем больше запас горючего.
+- **Взрывы реакторов:** свой у каждого реактора (ударная волна, гриб, свечение заражения); цепная реакция сливается в один большой взрыв.
+- **Щиты:** круги от попаданий, трещины при перегрузке, осколки при пробое, свет под куполом преломляется.
+- **Постройки в работе:** турели раскаляются после долгой стрельбы, масс-катапульта заряжается и бьёт вспышкой, по чинящимся постройкам пляшет сварка, по ускоренным бегают искры, у башни ударной волны своя волна, повреждённое ядро дымит и мигает, плюс мелочи у мусоросжигателей, аккумуляторов, панелей и шлаковых баков.
 - **Погода:** лужи, молнии, снежный покров, мгла, светящиеся споры.
-- **Реакторы и пуски:** столб дыма у перегретого реактора, объёмный взлёт и посадка капсул.
+- **Реакторы и пуски:** столб дыма у перегретого реактора, объёмный взлёт и посадка капсул. Капсула, которой не суждено сесть (кончилась вода, забили склад), падает рядом с площадкой и сгорает — это только картинка.
 - **Свечение** тория и кинетического сплава.
 
 ![Ночь: лазеры, рельса, дым](docs/night.jpg)
@@ -83,7 +86,10 @@ The jar includes `classes.dex` for Android, but it has not been tested on a phon
 - Custom effects for smelters, drills, factories and generators: extractors leave oil pools and wet ground, mixers dust the floor, the oxidation chamber glows on its heat side.
 - Fire smoke that depends on what burns and how much of it there is.
 - Weather: puddles, lightning, snow cover, haze.
-- Reactor smoke columns; launch and landing pods with real height.
+- Reactor smoke columns; launch and landing pods with real height; a pod that cannot land crashes next to its pad and burns up (visual only).
+- Reactor explosions, one per reactor type; a chain reaction merges into one big blast.
+- Shields ripple when hit, crack under load, shatter when broken and refract the light beneath them.
+- Turret heat, mass driver charge and shot, repair welding, overdrive sparks, shockwave tower, core effects and small details.
 - Glowing thorium and surge alloy.
 
 **F2** toggles post-processing. Quality presets (Low … Ultra), style presets (Vivid / Soft) and per-effect options are in the **VFX+** settings section.
